@@ -1,0 +1,407 @@
+openapi: 3.1.0
+info:
+  title: Api
+  version: 0.1.0
+  description: Cricket Scorer API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: matches
+    description: Match operations
+  - name: players
+    description: Player operations
+  - name: balls
+    description: Ball event operations
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /matches:
+    get:
+      operationId: listMatches
+      tags: [matches]
+      summary: List all matches
+      responses:
+        "200":
+          description: List of matches
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Match"
+    post:
+      operationId: createMatch
+      tags: [matches]
+      summary: Create a new match
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMatchInput"
+      responses:
+        "201":
+          description: Match created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Match"
+
+  /matches/{matchId}:
+    get:
+      operationId: getMatch
+      tags: [matches]
+      summary: Get a match by ID
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Match details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchDetail"
+        "404":
+          description: Match not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /matches/{matchId}/complete:
+    post:
+      operationId: completeMatch
+      tags: [matches]
+      summary: Mark a match as complete
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Match completed with summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchSummary"
+
+  /matches/{matchId}/players:
+    post:
+      operationId: addPlayer
+      tags: [players]
+      summary: Add a player to a match
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddPlayerInput"
+      responses:
+        "201":
+          description: Player added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Player"
+
+  /matches/{matchId}/balls:
+    post:
+      operationId: recordBall
+      tags: [balls]
+      summary: Record a ball event
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordBallInput"
+      responses:
+        "201":
+          description: Ball recorded, returns updated match state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchDetail"
+
+  /matches/{matchId}/balls/undo:
+    post:
+      operationId: undoLastBall
+      tags: [balls]
+      summary: Undo the last ball
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Last ball undone, returns updated match state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchDetail"
+        "400":
+          description: No balls to undo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    CreateMatchInput:
+      type: object
+      properties:
+        teamA:
+          type: string
+        teamB:
+          type: string
+        overs:
+          type: integer
+      required:
+        - teamA
+        - teamB
+        - overs
+
+    Match:
+      type: object
+      properties:
+        id:
+          type: integer
+        teamA:
+          type: string
+        teamB:
+          type: string
+        overs:
+          type: integer
+        status:
+          type: string
+          enum: [setup, live, completed]
+        createdAt:
+          type: string
+      required:
+        - id
+        - teamA
+        - teamB
+        - overs
+        - status
+        - createdAt
+
+    AddPlayerInput:
+      type: object
+      properties:
+        name:
+          type: string
+        team:
+          type: string
+          enum: [A, B]
+      required:
+        - name
+        - team
+
+    Player:
+      type: object
+      properties:
+        id:
+          type: integer
+        matchId:
+          type: integer
+        name:
+          type: string
+        team:
+          type: string
+        runs:
+          type: integer
+        ballsFaced:
+          type: integer
+        wicketsTaken:
+          type: integer
+        runsConceded:
+          type: integer
+        ballsBowled:
+          type: integer
+      required:
+        - id
+        - matchId
+        - name
+        - team
+        - runs
+        - ballsFaced
+        - wicketsTaken
+        - runsConceded
+        - ballsBowled
+
+    BallEvent:
+      type: object
+      properties:
+        id:
+          type: integer
+        matchId:
+          type: integer
+        overNumber:
+          type: integer
+        ballNumber:
+          type: integer
+        batsmanId:
+          type: integer
+        bowlerId:
+          type: integer
+        eventType:
+          type: string
+          enum: [runs, wicket, wide, noball]
+        runs:
+          type: integer
+        isExtra:
+          type: boolean
+      required:
+        - id
+        - matchId
+        - overNumber
+        - ballNumber
+        - batsmanId
+        - bowlerId
+        - eventType
+        - runs
+        - isExtra
+
+    RecordBallInput:
+      type: object
+      properties:
+        batsmanId:
+          type: integer
+        bowlerId:
+          type: integer
+        eventType:
+          type: string
+          enum: [runs, wicket, wide, noball]
+        runs:
+          type: integer
+      required:
+        - batsmanId
+        - bowlerId
+        - eventType
+        - runs
+
+    MatchState:
+      type: object
+      properties:
+        totalRuns:
+          type: integer
+        wickets:
+          type: integer
+        currentOver:
+          type: integer
+        currentBall:
+          type: integer
+        runRate:
+          type: number
+        battingTeam:
+          type: string
+      required:
+        - totalRuns
+        - wickets
+        - currentOver
+        - currentBall
+        - runRate
+        - battingTeam
+
+    MatchDetail:
+      type: object
+      properties:
+        match:
+          $ref: "#/components/schemas/Match"
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/Player"
+        balls:
+          type: array
+          items:
+            $ref: "#/components/schemas/BallEvent"
+        state:
+          $ref: "#/components/schemas/MatchState"
+      required:
+        - match
+        - players
+        - balls
+        - state
+
+    MatchSummary:
+      type: object
+      properties:
+        match:
+          $ref: "#/components/schemas/Match"
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/Player"
+        winner:
+          type: string
+        manOfTheMatch:
+          $ref: "#/components/schemas/Player"
+        teamAScore:
+          type: integer
+        teamBScore:
+          type: integer
+        teamAWickets:
+          type: integer
+        teamBWickets:
+          type: integer
+      required:
+        - match
+        - players
+        - winner
+        - teamAScore
+        - teamBScore
+        - teamAWickets
+        - teamBWickets
